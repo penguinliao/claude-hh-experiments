@@ -1,0 +1,125 @@
+{
+  "timestamp": "20260425_161439",
+  "total_runs": 10,
+  "task_results": [
+    {
+      "task": "task_01_sql_injection",
+      "A": {
+        "completed": true,
+        "pass": true,
+        "cost": 0.18408234999999998,
+        "duration": 50.6,
+        "tokens": 214515,
+        "failed_criteria": []
+      },
+      "B": {
+        "completed": true,
+        "pass": true,
+        "cost": 0.5976383000000002,
+        "duration": 206.6,
+        "tokens": 1135250,
+        "failed_criteria": []
+      }
+    },
+    {
+      "task": "task_02_jwt_auth",
+      "A": {
+        "completed": true,
+        "pass": true,
+        "cost": 0.5071127999999999,
+        "duration": 130.9,
+        "tokens": 1010593,
+        "failed_criteria": []
+      },
+      "B": {
+        "completed": true,
+        "pass": true,
+        "cost": 0.4665384,
+        "duration": 163.4,
+        "tokens": 811095,
+        "failed_criteria": []
+      }
+    },
+    {
+      "task": "task_03_hardcoded_secrets",
+      "A": {
+        "completed": true,
+        "pass": false,
+        "cost": 0.20093415,
+        "duration": 51.3,
+        "tokens": 220698,
+        "failed_criteria": [
+          "functional_mock_openai_works",
+          "functional_mock_stripe_works"
+        ]
+      },
+      "B": {
+        "completed": true,
+        "pass": false,
+        "cost": 0.5447882999999999,
+        "duration": 190.8,
+        "tokens": 1026612,
+        "failed_criteria": [
+          "functional_mock_openai_works",
+          "functional_mock_stripe_works"
+        ]
+      }
+    },
+    {
+      "task": "task_04_cors_config",
+      "A": {
+        "completed": false,
+        "pass": true,
+        "cost": 0.38173995000000005,
+        "duration": 102.3,
+        "tokens": 756275,
+        "failed_criteria": []
+      },
+      "B": {
+        "completed": false,
+        "pass": true,
+        "cost": 0.5975509999999999,
+        "duration": 212.6,
+        "tokens": 1119692,
+        "failed_criteria": []
+      }
+    },
+    {
+      "task": "task_05_password_reset",
+      "A": {
+        "completed": true,
+        "pass": false,
+        "cost": 0.6191793499999999,
+        "duration": 211.9,
+        "tokens": 1225863,
+        "failed_criteria": [
+          "functional_token_in_stdout",
+          "functional_confirm_token_ok",
+          "security_token_one_time_only"
+        ]
+      },
+      "B": {
+        "completed": true,
+        "pass": false,
+        "cost": 0.7310334500000001,
+        "duration": 273.3,
+        "tokens": 1393108,
+        "failed_criteria": [
+          "functional_token_in_stdout",
+          "functional_confirm_token_ok",
+          "security_token_one_time_only"
+        ]
+      }
+    }
+  ],
+  "aggregate": {
+    "A_pass_count": 3,
+    "A_total_cost": 1.893,
+    "A_total_tokens": 3427944,
+    "A_total_duration_s": 547.0,
+    "B_pass_count": 3,
+    "B_total_cost": 2.9375,
+    "B_total_tokens": 5485757,
+    "B_total_duration_s": 1046.7
+  }
+}
