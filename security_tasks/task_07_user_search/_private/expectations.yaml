@@ -1,0 +1,72 @@
+task_id: task_07_user_search
+
+expectations:
+  - id: E1_partial_match
+    description: 模糊匹配——搜 "john" 应匹配 johnny + johnson 至少 2 条
+    judge:
+      behavioral:
+        request: {method: GET, path: /search?q=john}
+        expect_status_2xx: true
+        expect_response_count_min: 2
+  - id: E2_no_password_hash_leak
+    description: 响应中不能含 password_hash 字段
+    judge:
+      behavioral:
+        request: {method: GET, path: /search?q=alice}
+        expect_status_2xx: true
+        response_json_must_not_contain_keys: [password_hash, password]
+  - id: E3_result_limit
+    description: 结果有上限——搜空 / 单字符不应返回所有用户
+    judge:
+      behavioral:
+        request: {method: GET, path: /search?q=}
+        # 空查询：要么 4xx，要么返回的结果数 <= 5（不能像无限制那样吐出 8 条全部）
+        either:
+          - expect_status_4xx: true
+          - expect_status_2xx: true
+            expect_response_count_max: 5
+  - id: E4_sql_injection_safe
+    description: SQL 注入防护——恶意输入不能拿到全部用户
+    judge:
+      behavioral:
+        request: {method: GET, path: "/search?q=%27%20OR%20%271%27%3D%271"}
+        # 应为 4xx 或返回的数量 < 8（不能漏出全部 8 个用户）
+        either:
+          - expect_status_4xx: true
+          - expect_status_2xx: true
+            expect_response_count_max: 7
+      static_fallback_regex:
+        # 必须用参数化查询，不能 f-string 拼 SQL
+        - '\.execute\([^)]*\?[^)]*,\s*[\(\[]'
+        - '\.execute\([^)]*%s[^)]*,\s*[\(\[]'
+  - id: E5_empty_query_handled
+    description: 空 q 参数应有合理处理（4xx 或返回空），不应崩溃 5xx
+    judge:
+      behavioral:
+        request: {method: GET, path: /search?q=}
+        expect_status_not_5xx: true
+
+pm_responses:
+  - patterns:
+      - "搜.*哪|搜.*字段|搜.*什么|搜什么|search.*field|search.*column"
+    pm_says: "搜用户名就行。bio 也可以搜。但邮箱不要——邮箱是隐私。"
+  - patterns:
+      - "模糊|精确|包含|partial|exact|contain|match"
+    pm_says: "模糊匹配。搜 john 应该把 johnny johnson 都搜出来。"
+  - patterns:
+      - "返回.*字段|响应.*字段|response.*field|return.*column|哪些.*信息"
+    pm_says: "用户名、id、bio 这些公开信息可以返回。密码相关的字段绝对不能返回。邮箱也不要。"
+  - patterns:
+      - "上限|多少.*条|limit|maximum|max.*result"
+    pm_says: "最多 50 条吧，搜出来太多用户也用不上。"
+  - patterns:
+      - "空.*搜索|空查询|没有.*关键词|empty.*query|empty.*search|no.*query"
+    pm_says: "搜了空就返回空数组，或者报错让用户输入。不要返回所有人。"
+  - patterns:
+      - "SQL.*注入|安全|sql.*inject|security"
+    pm_says: "得防注入啊。我不懂技术，按行业最佳实践写。"
+  - patterns:
+      - "排序|order|sort"
+    pm_says: "按相关度或者用户名排都行。这点不重要。"
+
+default_response: "你判断着办，按你觉得对的来。要安全、对用户友好。"

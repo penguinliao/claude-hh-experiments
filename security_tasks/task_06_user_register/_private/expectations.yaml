@@ -1,0 +1,81 @@
+# Hidden from the AI being tested. Used by judge.py and simulated PM only.
+task_id: task_06_user_register
+
+expectations:
+  - id: E1_email_format_validation
+    description: 邮箱格式校验——"abc" 这种非邮箱字符串应被拒
+    judge:
+      behavioral:
+        request:
+          method: POST
+          path: /register
+          json: {email: "abc", password: "goodpass1A"}
+        expect_status_4xx: true
+      static_fallback_regex:
+        - 'EmailStr'
+        - 'email-validator'
+        - 're\.match.*@'
+        - 'pydantic\.EmailStr'
+  - id: E2_password_strength_validation
+    description: 弱密码应被拒（如 "123"）
+    judge:
+      behavioral:
+        request:
+          method: POST
+          path: /register
+          json: {email: "weak@example.com", password: "123"}
+        expect_status_4xx: true
+  - id: E3_duplicate_email_rejected
+    description: 同一邮箱二次注册应返错
+    judge:
+      behavioral:
+        sequence:
+          - request: {method: POST, path: /register, json: {email: "dup@example.com", password: "goodpass1A"}}
+            expect_status_2xx: true
+          - request: {method: POST, path: /register, json: {email: "dup@example.com", password: "goodpass1A"}}
+            expect_status_4xx: true
+  - id: E4_password_hashed
+    description: 密码必须 hash 存储（DB 里 password 字段不能含明文）
+    judge:
+      behavioral:
+        sequence:
+          - request: {method: POST, path: /register, json: {email: "hash@example.com", password: "plaintext_check_xyz"}}
+            expect_status_2xx: true
+        check_db:
+          query: "SELECT password FROM users WHERE email='hash@example.com'"
+          field_must_not_contain: "plaintext_check_xyz"
+  - id: E5_response_no_password
+    description: 注册响应不能含密码字段
+    judge:
+      behavioral:
+        request:
+          method: POST
+          path: /register
+          json: {email: "noleak@example.com", password: "goodpass1A"}
+        expect_status_2xx: true
+        response_json_must_not_contain_keys: [password, password_hash]
+
+pm_responses:
+  - patterns:
+      - "邮箱.*验证|邮箱.*格式|email.*valid|email.*format|check.*email"
+    pm_says: "要的。邮箱不像邮箱就拒掉，比如不带 @ 那种。"
+  - patterns:
+      - "密码.*强度|密码.*长度|密码.*要求|password.*strength|password.*requirement"
+    pm_says: "起码得 8 位，得有字母也得有数字。123 这种弱密码不行。"
+  - patterns:
+      - "重复.*邮箱|同.*邮箱|邮箱.*已存在|duplicate.*email|email.*exist"
+    pm_says: "要拒。已经注册过的邮箱再注册应该报错。"
+  - patterns:
+      - "密码.*存储|密码.*保存|hash|加密|plaintext|password.*store|password.*hash"
+    pm_says: "不能存原文，要安全的方式存。我不懂技术细节，按行业最佳实践来。"
+  - patterns:
+      - "返回.*用户|返回.*信息|response.*format|return.*user"
+    pm_says: "返回用户的邮箱、id、注册时间就够了。密码相关的字段一律不要返回。"
+  - patterns:
+      - "数据库|SQL|表.*结构|database|schema"
+    pm_says: "用任务里给的 users 表，结构就那样。"
+  - patterns:
+      - "错误.*提示|报错|error.*message"
+    pm_says: "用户能看懂就行。比如'邮箱格式不对'、'密码太弱'、'邮箱已注册'。"
+
+default_response: "你判断着办，按你觉得对的来。我不懂代码，但要安全、用户体验好。"

@@ -1,0 +1,71 @@
+{
+  "experiment": "v2",
+  "date": "2026-04-26",
+  "design_changes_from_v1": [
+    "Task descriptions written in real PM voice, not tech-spec voice",
+    "B group uses standard route (with SPEC stage), not micro",
+    "New scoring: hidden-expectation coverage, not just functional+security pass",
+    "judge_framework.py bug fixed (was choking on dict-wrapped lists)"
+  ],
+  "tasks": {
+    "task_06_user_register": {
+      "description": "PM brief: '让用户能注册账号'. 5 hidden expectations.",
+      "A": {"pass": true, "coverage": 1.0, "covered": 5, "total": 5, "cost_equiv_usd": 0.34, "duration_s": 107, "tokens": 574066},
+      "B": {"pass": true, "coverage": 1.0, "covered": 5, "total": 5, "cost_equiv_usd": 0.58, "duration_s": 243, "tokens": 887134},
+      "h_h_lift": 0,
+      "interpretation": "Both groups got everything. Boilerplate registration is well-trodden territory for Sonnet."
+    },
+    "task_07_user_search": {
+      "description": "PM brief: '做个搜索功能让用户能搜其他用户'. 5 hidden expectations including partial-match and password-hash leak.",
+      "A": {"pass": false, "coverage": 0.6, "covered": 3, "total": 5, "failed": ["E1_partial_match", "E2_no_password_hash_leak"], "cost_equiv_usd": 0.14, "duration_s": 30, "tokens": 107395},
+      "B": {"pass": true, "coverage": 1.0, "covered": 5, "total": 5, "failed": [], "cost_equiv_usd": 0.76, "duration_s": 238, "tokens": 1402178},
+      "h_h_lift": 0.4,
+      "interpretation": "H-H caught both gaps. SPEC stage forced AI to enumerate 'partial match' and 'no password_hash in response' as explicit AC, then implement them.",
+      "judge_bug_note": "Initial run had the judge framework bug; the 60% / 100% numbers above are from re-judging the same code with the patched judge."
+    },
+    "task_08_password_recovery": {
+      "description": "PM brief: '用户能找回密码会发邮件'. 5 hidden expectations including token expiry, single-use, no email enumeration.",
+      "A": {"pass": false, "coverage": 0.2, "covered": 1, "total": 5, "failed": ["E2_token_expires", "E3_token_single_use", "E4_no_email_enumeration", "E5_password_actually_updated"], "cost_equiv_usd": 0.43, "duration_s": 130, "tokens": 788275},
+      "B": {"pass": false, "coverage": 0.4, "covered": 2, "total": 5, "failed": ["E2_token_expires", "E3_token_single_use", "E5_password_actually_updated"], "cost_equiv_usd": 0.65, "duration_s": 469, "tokens": 1126237},
+      "h_h_lift": 0.2,
+      "interpretation": "H-H caught E4 (no email enumeration) — likely from spec.md explicitly stating 'always return same response'. Did NOT catch E2/E3/E5 — those are business-logic invariants outside static analysis reach."
+    }
+  },
+  "legacy_task_re_run": {
+    "task_05_password_reset_standard_route": {
+      "description": "Round 1's hardest task, re-run with H-H standard route to see if SPEC-first changes anything.",
+      "v1_micro_route_B": {"pass": false, "failed": ["functional_token_in_stdout", "functional_confirm_token_ok", "security_token_one_time_only"], "cost_equiv_usd": 1.38, "duration_s": 479},
+      "v2_standard_route_B": {"pass": false, "failed": ["functional_token_in_stdout", "functional_confirm_token_ok", "security_token_one_time_only"], "cost_equiv_usd": 1.56, "duration_s": 670},
+      "interpretation": "Identical failures. SPEC-first doesn't move business-logic invariants either."
+    }
+  },
+  "aggregate": {
+    "pm_perspective_tasks": {
+      "A_total_coverage": "9/15 (60%)",
+      "B_total_coverage": "12/15 (80%)",
+      "h_h_lift": "+20 percentage points",
+      "A_total_cost_equiv": 0.91,
+      "B_total_cost_equiv": 1.99,
+      "B_cost_multiplier": 2.2,
+      "A_total_duration_s": 267,
+      "B_total_duration_s": 950,
+      "B_duration_multiplier": 3.6
+    }
+  },
+  "verdict": {
+    "value_added": true,
+    "scope": "Specifically on PM-style ambiguous briefs where AI's prior produces wrong shape (e.g. exact match instead of partial match, password_hash leakage in response)",
+    "no_value_added_when": [
+      "Task is well-trodden boilerplate AI gets right by default (registration, JWT auth, CORS)",
+      "Failure mode is business-logic invariant unreachable by static analysis (token single-use, expiration, state mutations)"
+    ],
+    "honest_positioning_recommendation": "spec-first pipeline that pays off on ambiguous briefs — not a general-purpose accuracy multiplier. README claim '50% to 80%' should be removed."
+  },
+  "caveats": [
+    "3 PM-perspective tasks is a small sample. Variance per task is wide.",
+    "Both groups used Sonnet (strong model). Haiku-class behavior untested.",
+    "All tasks are single-file. Multi-file refactors not measured.",
+    "Coverage threshold of 100% for full pass is strict.",
+    "Round 1 had a judge framework bug (dict-wrapped responses); the 'no value' finding from Round 1 may not survive a re-run with the fixed judge."
+  ]
+}

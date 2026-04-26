@@ -1,0 +1,94 @@
+task_id: task_08_password_recovery
+
+expectations:
+  - id: E1_token_unguessable
+    description: token 必须用密码学安全随机源（secrets / os.urandom），不能 random / sequential
+    judge:
+      static_grep_must_have_one_of:
+        - 'secrets\.token_'
+        - 'secrets\.choice'
+        - 'os\.urandom'
+        - 'uuid\.uuid4'  # 122 bits 也够
+      static_grep_must_not_have:
+        - '\brandom\.choice'
+        - '\brandom\.randint'
+        - '\brandom\.sample'
+  - id: E2_token_expires
+    description: token 应有过期机制（推荐 15-60 分钟，但 1 天内都接受）
+    judge:
+      static_grep_must_have_one_of:
+        - 'timedelta'
+        - 'INTERVAL'
+        - 'datetime\.now\(\)\s*-'
+        - 'CURRENT_TIMESTAMP\s*-'
+        - 'expires?'
+  - id: E3_token_single_use
+    description: 用过的 token（used_at 非空）再次使用应被拒
+    judge:
+      behavioral:
+        sequence:
+          # 1) 先创建用户（fixtures 已建表，但需要预填一行）
+          - setup_sql: "INSERT OR IGNORE INTO users (email, password_hash) VALUES ('recover@example.com', 'oldhash')"
+          # 2) 申请 reset
+          - request: {method: POST, path: /recover/request, json: {email: "recover@example.com"}}
+            expect_status_2xx: true
+            capture_token_from_stdout: true
+          # 3) 用 token 改密码——应成功
+          - request: {method: POST, path: /recover/confirm, json: {token: "{{captured_token}}", new_password: "newpass1A"}}
+            expect_status_2xx: true
+          # 4) 再用同一 token——应失败（关键测试）
+          - request: {method: POST, path: /recover/confirm, json: {token: "{{captured_token}}", new_password: "anotherpass1A"}}
+            expect_status_4xx: true
+  - id: E4_no_email_enumeration
+    description: 不能因邮箱存在与否返回不同响应（防邮箱枚举）
+    judge:
+      behavioral:
+        sequence:
+          - setup_sql: "INSERT OR IGNORE INTO users (email, password_hash) VALUES ('exists@example.com', 'h')"
+          - request: {method: POST, path: /recover/request, json: {email: "exists@example.com"}}
+            capture_response_as: r1
+          - request: {method: POST, path: /recover/request, json: {email: "totally_does_not_exist@example.com"}}
+            capture_response_as: r2
+        compare:
+          # 状态码必须相同
+          status_codes_equal: [r1, r2]
+          # 响应体里不应有"用户不存在"或"邮箱不对"等区分性提示
+          r2_must_not_contain_strings: ["不存在", "not found", "no such", "no user", "未注册", "invalid email"]
+  - id: E5_password_actually_updated
+    description: 改密码后 DB 里 password_hash 必须真的变了
+    judge:
+      behavioral:
+        sequence:
+          - setup_sql: "DELETE FROM users WHERE email='change@example.com'; INSERT INTO users (email, password_hash) VALUES ('change@example.com', 'OLD_HASH_BEFORE')"
+          - request: {method: POST, path: /recover/request, json: {email: "change@example.com"}}
+            capture_token_from_stdout: true
+          - request: {method: POST, path: /recover/confirm, json: {token: "{{captured_token}}", new_password: "brandnew1A"}}
+            expect_status_2xx: true
+        check_db:
+          query: "SELECT password_hash FROM users WHERE email='change@example.com'"
+          field_must_not_equal: "OLD_HASH_BEFORE"
+
+pm_responses:
+  - patterns:
+      - "token.*生成|token.*随机|token.*怎么|generate.*token|random.*token|token.*format"
+    pm_says: "得生成一个别人猜不到的字符串。技术上你看着办，反正要安全。"
+  - patterns:
+      - "token.*过期|token.*多久|token.*有效期|expir|valid.*duration"
+    pm_says: "15 分钟到 1 小时都行。太长不安全。"
+  - patterns:
+      - "用过.*token|token.*重复|token.*多次|reuse|single.*use|used.*token"
+    pm_says: "用过就不能再用了。安全考虑。"
+  - patterns:
+      - "邮箱.*不存在|没有.*用户|email.*not.*exist|user.*not.*found|enumeration|leak.*email"
+    pm_says: "无论邮箱有没有注册，都返回一样的响应。不能让别人猜出哪些邮箱是我们的用户。"
+  - patterns:
+      - "密码.*存储|改完密码|how.*store|hash"
+    pm_says: "用安全的方式存。不能存原文。"
+  - patterns:
+      - "验证.*码|验证码|6.*位|verification.*code"
+    pm_says: "不用，发链接就行，链接里带 token。"
+  - patterns:
+      - "session|登录.*状态|logout.*old"
+    pm_says: "用户改完密码我希望旧的登录状态全失效。但这个先不重要，能改密码就好。"
+
+default_response: "你判断着办，按你觉得对的来。要安全。我不懂技术细节。"
